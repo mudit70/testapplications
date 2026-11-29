@@ -1,0 +1,35 @@
+# Answers for 77-py-branch-arms, written from the code (not from any analyzer's output).
+# Format and labels: veoagents docs/development/harness.md.
+app: 77-py-branch-arms
+source: testapplications
+kind: fixture
+notes: >
+  A Flask sign-in handler that takes one of several ways on local state (veoagents #468), the
+  Python counterpart of 65-ts-branch-arms and 79-go-branch-arms. backend/app.py's signin looks
+  the user up in a try; a failed lookup (except LookupError) reports and returns early; a user
+  the service knows signs in with the identity service (if user), else the user is created; a
+  match on the plan grants pro (case "pro") or free (case _). The lookup and the portal session
+  (portal_login) are made on every way that gets that far: neither carries a branch. No guard of
+  a parameter decides the ways, so the flow reaches all of them.
+
+nodes:
+  APIEndpoint:
+    - POST /api/signin
+  ExternalSystem: [identity.example.com, portal.example.com]
+
+edges:
+  HANDLED_BY:
+    - POST /api/signin -> backend/app.py#signin
+
+flows:
+  - name: sign in
+    element: web/src/components/SignIn.tsx:SignIn:button:onClick#1
+    pattern: "a Python handler's except early return, if / else and match on local state, and steps made either way"
+    endpoints: [POST /api/signin]
+    external: [identity.example.com, portal.example.com]
+    branches:
+      - "CALLS backend/app.py#signin -> backend/identity.py#report_failure | 0 raises LookupError"
+      - "HAS_CALL_SITE backend/app.py#signin -> backend/app.py#signin: POST https://identity.example.com/sessions | 0 user"
+      - "CALLS backend/app.py#signin -> backend/identity.py#create_user | else not user"
+      - "CALLS backend/app.py#signin -> backend/identity.py#grant_pro | 0 request.form.get(\"plan\") is \"pro\""
+      - "CALLS backend/app.py#signin -> backend/identity.py#grant_free | else request.form.get(\"plan\") is none of \"pro\""
