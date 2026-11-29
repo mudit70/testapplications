@@ -1,0 +1,25 @@
+# Answers for 75-py-websockets, written from the code (not from any analyzer's output).
+# Format and labels: veoagents docs/development/harness.md.
+app: 75-py-websockets
+source: testapplications
+kind: fixture
+notes: >
+  A websockets price feed (veoagents #358). serve(prices, "localhost", FEED_PORT) accepts a
+  WebSocket on any path of port 9100: the endpoint GET /{*}, handled by prices. read_local
+  connects to ws://localhost:9100/prices/btc, a GET the Linker links to that server by its port;
+  read_exchange connects to wss://stream.exchange.example/ws/btcusdt, an outside host. There is
+  no UI.
+
+nodes:
+  APIEndpoint: ["GET /{*}"]
+  ClientCallSite:
+    - "backend/feed.py#read_local: GET ws://localhost:9100/prices/btc"
+    - "backend/feed.py#read_exchange: GET wss://stream.exchange.example/ws/btcusdt"
+  ExternalSystem: [stream.exchange.example]
+
+edges:
+  HANDLED_BY:
+    - "GET /{*} -> backend/feed.py#prices"
+  REQUESTS:
+    - "backend/feed.py#read_local: GET ws://localhost:9100/prices/btc -> GET /{*}"
+    - "backend/feed.py#read_exchange: GET wss://stream.exchange.example/ws/btcusdt -> stream.exchange.example"
