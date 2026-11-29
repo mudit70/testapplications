@@ -1,0 +1,43 @@
+# Answers for 76-py-s3, written from the code (not from any analyzer's output).
+# Format and labels: veoagents docs/development/harness.md.
+app: 76-py-s3
+source: testapplications
+kind: fixture
+notes: >
+  React + Flask + boto3 against an S3-compatible store (veoagents #484). Upload puts the document
+  in the documents bucket (client.put_object) and in the archive bucket (the resource's
+  Bucket("archive").put_object, the bucket a module global); download gets it from documents.
+  The store's endpoint_url is http://localhost:9000. configured_put's bucket is an environment
+  variable's (with a default the code states, but the deployment's value decides): a
+  data_target Unknown; no UI action calls it.
+
+nodes:
+  APIEndpoint:
+    - "PUT /api/documents/{name}"
+    - "GET /api/documents/{name}"
+  UIElement:
+    - frontend/src/components/Documents.tsx:Documents:button:onClick#1
+    - frontend/src/components/Documents.tsx:Documents:button:onClick#2
+  DataContainer: [documents, archive]
+
+edges:
+  HANDLED_BY:
+    - "PUT /api/documents/{name} -> backend/app.py#upload"
+    - "GET /api/documents/{name} -> backend/app.py#download"
+  READS:
+    - backend/storage.py#get_document -> documents
+  WRITES:
+    - backend/storage.py#put_document -> documents
+    - backend/storage.py#archive_document -> archive
+
+flows:
+  - name: upload
+    element: frontend/src/components/Documents.tsx:Documents:button:onClick#1
+    pattern: module function, boto3 client put_object and resource Bucket.put_object
+    endpoints: ["PUT /api/documents/{name}"]
+    data: [WRITES documents, WRITES archive]
+  - name: download
+    element: frontend/src/components/Documents.tsx:Documents:button:onClick#2
+    pattern: module function, boto3 client get_object
+    endpoints: ["GET /api/documents/{name}"]
+    data: [READS documents]
