@@ -1,0 +1,28 @@
+# Answers for 74-py-grpc-storage, written from the code (not from any analyzer's output).
+# Format and labels: veoagents docs/development/harness.md.
+app: 74-py-grpc-storage
+source: testapplications
+kind: fixture
+notes: >
+  A grpcio catalog service (veoagents #355). catalog_pb2_grpc.py is the generated module: its
+  add_CatalogServicer_to_server names the service shop.catalog.v1.Catalog, so the registered
+  Catalog servicer serves POST /shop.catalog.v1.Catalog/Lookup and /Publish. Lookup reads the
+  products Elasticsearch index (a constant); Publish writes it and writes the catalog-images GCS
+  bucket through a local bucket and blob. search_in's index is its caller's, a data_target
+  Unknown. There is no UI.
+
+nodes:
+  APIEndpoint:
+    - POST /shop.catalog.v1.Catalog/Lookup
+    - POST /shop.catalog.v1.Catalog/Publish
+  DataContainer: [products, catalog-images]
+
+edges:
+  HANDLED_BY:
+    - POST /shop.catalog.v1.Catalog/Lookup -> backend/server.py#Catalog.Lookup
+    - POST /shop.catalog.v1.Catalog/Publish -> backend/server.py#Catalog.Publish
+  READS:
+    - backend/stores.py#find_product -> products
+  WRITES:
+    - backend/stores.py#save_product -> products
+    - backend/stores.py#save_image -> catalog-images
