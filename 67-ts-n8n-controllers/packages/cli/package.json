@@ -1,0 +1,10 @@
+{
+  "name": "n8n",
+  "version": "1.0.0",
+  "private": true,
+  "dependencies": {
+    "@n8n/config": "workspace:*",
+    "@n8n/decorators": "workspace:*",
+    "express": "^4.19.2"
+  }
+}
