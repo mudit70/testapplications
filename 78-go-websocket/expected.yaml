@@ -1,0 +1,39 @@
+# Answers for 78-go-websocket, written from the code (not from any analyzer's output).
+# Format and labels: veoagents docs/development/harness.md.
+app: 78-go-websocket
+source: testapplications
+kind: fixture
+notes: >
+  React + net/http + gorilla/websocket (veoagents #358). A WebSocket client's dial is a GET to
+  its URL, which upgrades it: relay dials the outside ticker wss://stream.example.com/ticks
+  (DefaultDialer.Dial), mirror dials the service's own feed ws://localhost:8090/ws/prices
+  (Dialer.DialContext), which GET /ws/prices serves (its handler upgrades the request).
+
+nodes:
+  APIEndpoint:
+    - GET /ws/prices
+    - POST /api/relay
+    - POST /api/mirror
+  UIElement:
+    - frontend/src/components/Feeds.tsx:Feeds:button:onClick#1
+    - frontend/src/components/Feeds.tsx:Feeds:button:onClick#2
+
+edges:
+  HANDLED_BY:
+    - GET /ws/prices -> backend/main.go#prices
+    - POST /api/relay -> backend/main.go#relay
+    - POST /api/mirror -> backend/main.go#mirror
+
+mustAppear:
+  - "REQUESTS backend/main.go#relay: GET wss://stream.example.com/ticks -> stream.example.com"
+
+flows:
+  - name: relay
+    element: frontend/src/components/Feeds.tsx:Feeds:button:onClick#1
+    pattern: local function, net/http handler, gorilla DefaultDialer.Dial to an outside host
+    endpoints: [POST /api/relay]
+    external: [stream.example.com]
+  - name: mirror
+    element: frontend/src/components/Feeds.tsx:Feeds:button:onClick#2
+    pattern: local function, net/http handler, gorilla Dialer.DialContext to the service's own route
+    endpoints: [POST /api/mirror, GET /ws/prices]
