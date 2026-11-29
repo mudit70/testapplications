@@ -1,0 +1,66 @@
+# Answers for 73-py-queues, written from the code (not from any analyzer's output).
+# Format and labels: veoagents docs/development/harness.md.
+app: 73-py-queues
+source: testapplications
+kind: fixture
+notes: >
+  React + Flask + Celery + pika (veoagents #354). Placing an order enqueues two Celery tasks:
+  charge by .delay (its name the module's and the function's, tasks.charge) and send_receipt by
+  .apply_async (name="orders.receipt"), and publishes order.placed to the orders exchange (the
+  exchange a constant). The worker binds its billing queue to orders/order.placed, so on_order
+  consumes both rabbitmq:billing and rabbitmq:orders/order.placed. Audit publishes to the default
+  exchange (""), which delivers to the queue the routing key names: rabbitmq:audit, consumed by
+  on_audit; its channel comes from a helper. A report is sent by name with send_task
+  (reports.build), a task no code here defines.
+
+nodes:
+  APIEndpoint:
+    - POST /api/orders
+    - POST /api/audit
+    - POST /api/reports
+  UIElement:
+    - frontend/src/components/Shop.tsx:Shop:button:onClick#1
+    - frontend/src/components/Shop.tsx:Shop:button:onClick#2
+    - frontend/src/components/Shop.tsx:Shop:button:onClick#3
+  MessageChannel:
+    - celery:tasks.charge
+    - celery:orders.receipt
+    - celery:reports.build
+    - rabbitmq:orders/order.placed
+    - rabbitmq:billing
+    - rabbitmq:audit
+
+edges:
+  HANDLED_BY:
+    - POST /api/orders -> backend/app.py#place_order
+    - POST /api/audit -> backend/app.py#audit
+    - POST /api/reports -> backend/app.py#build_report
+
+mustAppear:
+  - PUBLISHES backend/app.py#place_order -> celery:tasks.charge
+  - PUBLISHES backend/app.py#place_order -> celery:orders.receipt
+  - PUBLISHES backend/app.py#build_report -> celery:reports.build
+  - PUBLISHES backend/events.py#order_placed -> rabbitmq:orders/order.placed
+  - PUBLISHES backend/events.py#audit -> rabbitmq:audit
+  - CONSUMES celery:tasks.charge -> backend/tasks.py#charge
+  - CONSUMES celery:orders.receipt -> backend/tasks.py#send_receipt
+  - CONSUMES rabbitmq:billing -> backend/worker.py#on_order
+  - CONSUMES rabbitmq:orders/order.placed -> backend/worker.py#on_order
+  - CONSUMES rabbitmq:audit -> backend/worker.py#on_audit
+
+flows:
+  - name: order
+    element: frontend/src/components/Shop.tsx:Shop:button:onClick#1
+    pattern: Celery delay and apply_async, pika publish to a bound exchange
+    endpoints: [POST /api/orders]
+    channels: [celery:tasks.charge, celery:orders.receipt, rabbitmq:orders/order.placed]
+  - name: audit
+    element: frontend/src/components/Shop.tsx:Shop:button:onClick#2
+    pattern: pika publish to the default exchange, channel from a helper
+    endpoints: [POST /api/audit]
+    channels: [rabbitmq:audit]
+  - name: report
+    element: frontend/src/components/Shop.tsx:Shop:button:onClick#3
+    pattern: Celery send_task by name
+    endpoints: [POST /api/reports]
+    channels: [celery:reports.build]
