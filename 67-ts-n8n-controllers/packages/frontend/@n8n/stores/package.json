@@ -1,0 +1,11 @@
+{
+  "name": "@n8n/stores",
+  "version": "1.0.0",
+  "private": true,
+  "main": "src/index.ts",
+  "dependencies": {
+    "@n8n/rest-api-client": "workspace:*",
+    "pinia": "^2.2.0",
+    "vue": "^3.5.0"
+  }
+}

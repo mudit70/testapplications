@@ -1,0 +1,52 @@
+# Answers for 67-ts-n8n-controllers, written from the code (not from any analyzer's output).
+# Format and labels: veoagents docs/development/harness.md.
+app: 67-ts-n8n-controllers
+source: testapplications
+kind: fixture
+notes: >
+  n8n's shape, reduced (veoagents #376). packages/cli's controllers use @n8n/decorators'
+  @RestController(base) and @Get/@Post(path), which only record metadata; controller.registry.ts
+  mounts each RestController at /<endpoints.rest>/<base> (EndpointsConfig.rest, 'rest' unless
+  N8N_ENDPOINT_REST says otherwise) and the RootLevelController at its base, then each route with
+  router[method](path, …). The editor's views call Pinia setup stores (@n8n/stores), whose
+  actions call the REST client (@n8n/rest-api-client): makeRestApiRequest(context, method,
+  endpoint) is axios.request({ url: endpoint, baseURL: context.baseUrl }), and context is the
+  root store's restApiContext, its base set from the page at run time (BASE_PATH and the
+  rest-endpoint meta tag, 'rest' by default). The registry's router[route.method] and
+  controller[route.handlerName] are dispatches the code does not name (Unknowns, on no flow).
+
+nodes:
+  APIEndpoint:
+    - POST /rest/login
+    - GET /rest/login
+    - POST /rest/logout
+    - POST /rest/invitations
+    - "POST /rest/invitations/{id}/accept"
+    - GET /healthz
+  UIElement:
+    - "packages/frontend/editor-ui/src/views/SigninView.vue:SigninView:form:submit#1"
+    - "packages/frontend/editor-ui/src/views/SigninView.vue:SigninView:button:click#1"
+    - "packages/frontend/editor-ui/src/views/SignupView.vue:SignupView:form:submit#1"
+
+edges:
+  HANDLED_BY:
+    - POST /rest/login -> packages/cli/src/controllers/auth.controller.ts#AuthController.login
+    - GET /rest/login -> packages/cli/src/controllers/auth.controller.ts#AuthController.currentUser
+    - POST /rest/logout -> packages/cli/src/controllers/auth.controller.ts#AuthController.logout
+    - POST /rest/invitations -> packages/cli/src/controllers/invitation.controller.ts#InvitationController.inviteUser
+    - "POST /rest/invitations/{id}/accept -> packages/cli/src/controllers/invitation.controller.ts#InvitationController.acceptInvitation"
+    - GET /healthz -> packages/cli/src/controllers/auth.controller.ts#HealthController.health
+
+flows:
+  - name: sign in
+    element: "packages/frontend/editor-ui/src/views/SigninView.vue:SigninView:form:submit#1"
+    pattern: pinia setup store action, REST client wrapper with a run-time base, RestController()
+    endpoints: [POST /rest/login]
+  - name: sign out
+    element: "packages/frontend/editor-ui/src/views/SigninView.vue:SigninView:button:click#1"
+    pattern: pinia setup store action, REST client wrapper with a run-time base
+    endpoints: [POST /rest/logout]
+  - name: accept invitation
+    element: "packages/frontend/editor-ui/src/views/SignupView.vue:SignupView:form:submit#1"
+    pattern: store action, API module in the store package, RestController('/invitations')
+    endpoints: ["POST /rest/invitations/{id}/accept"]
