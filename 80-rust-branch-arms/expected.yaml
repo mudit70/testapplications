@@ -1,0 +1,34 @@
+# Answers for 80-rust-branch-arms, written from the code (not from any analyzer's output).
+# Format and labels: veoagents docs/development/harness.md.
+app: 80-rust-branch-arms
+source: testapplications
+kind: fixture
+notes: >
+  A Rust sign-in handler that takes one of several ways on local state (veoagents #468), as
+  65-ts-branch-arms does in TypeScript. backend/src/main.rs's signin checks the account first
+  (its ? returns early on the error: no step runs on that path, and what follows runs in order);
+  a user the service knows signs in with the identity service (match arm Some(user)), else the
+  user is created (None); a plan given is granted (if let Some(plan)). The portal session
+  (portal_login) is made on every way that gets that far, and the account check always runs:
+  neither carries a branch. No guard of a parameter decides the ways, so the flow reaches all of
+  them.
+
+nodes:
+  APIEndpoint:
+    - POST /api/signin
+  ExternalSystem: [identity.example.com, portal.example.com]
+
+edges:
+  HANDLED_BY:
+    - POST /api/signin -> backend/src/main.rs#signin
+
+flows:
+  - name: sign in
+    element: web/src/components/SignIn.tsx:SignIn:button:onClick#1
+    pattern: "a Rust handler's ? error path, match and if let on local state, and steps made either way"
+    endpoints: [POST /api/signin]
+    external: [identity.example.com, portal.example.com]
+    branches:
+      - "HAS_CALL_SITE backend/src/main.rs#signin -> backend/src/main.rs#signin: POST https://identity.example.com/sessions | 0 identity::find_user(&body.email) is Some(user)"
+      - "CALLS backend/src/main.rs#signin -> backend/src/identity.rs#create_user | 1 identity::find_user(&body.email) is None"
+      - "CALLS backend/src/main.rs#signin -> backend/src/identity.rs#grant | 0 let Some(plan) = body.plan"

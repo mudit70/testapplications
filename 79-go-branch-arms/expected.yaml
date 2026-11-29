@@ -1,0 +1,35 @@
+# Answers for 79-go-branch-arms, written from the code (not from any analyzer's output).
+# Format and labels: veoagents docs/development/harness.md.
+app: 79-go-branch-arms
+source: testapplications
+kind: fixture
+notes: >
+  A Go sign-in handler that takes one of several ways on local state (veoagents #468), as
+  65-ts-branch-arms does in TypeScript. backend/main.go's signin looks the user up; a failed
+  lookup reports and returns early (if err != nil, the error path); a user the service knows
+  signs in with the identity service (user != ""), else the user is created; the plan grants pro
+  (case "pro") or free (default). The portal session (portalLogin) is made on every way that gets
+  that far, and the lookup always runs: neither carries a branch. No guard of a parameter decides
+  the ways, so the flow reaches all of them.
+
+nodes:
+  APIEndpoint:
+    - POST /api/signin
+  ExternalSystem: [identity.example.com, portal.example.com]
+
+edges:
+  HANDLED_BY:
+    - POST /api/signin -> backend/main.go#signin
+
+flows:
+  - name: sign in
+    element: web/src/components/SignIn.tsx:SignIn:button:onClick#1
+    pattern: "a Go handler's early-return error check, if / else and switch on local state, and steps made either way"
+    endpoints: [POST /api/signin]
+    external: [identity.example.com, portal.example.com]
+    branches:
+      - "CALLS backend/main.go#signin -> backend/identity.go#reportFailure | 0 err != nil"
+      - "HAS_CALL_SITE backend/main.go#signin -> backend/main.go#signin: POST https://identity.example.com/sessions | 0 user != \"\""
+      - "CALLS backend/main.go#signin -> backend/identity.go#createUser | else not (user != \"\")"
+      - "CALLS backend/main.go#signin -> backend/identity.go#grantPro | 0 r.FormValue(\"plan\") is \"pro\""
+      - "CALLS backend/main.go#signin -> backend/identity.go#grantFree | else r.FormValue(\"plan\") is none of \"pro\""
