@@ -158,9 +158,10 @@ flows:
     pattern: configured base URL, service-to-service HTTP, kafka (Python to Go)
     # web -> orders.place_order -> reserve_stock -> inventory Handler.Reserve -> Store.Reserve;
     # place_order -> publish_order_placed -> order.placed -> ConsumeOrderPlaced ->
-    # Store.CommitReservations.
-    endpoints: ["orders: POST /api/orders", "inventory: POST /api/reservations"]
-    data: [WRITES orders, WRITES order_items, READS products, WRITES products, WRITES reservations]
+    # Store.CommitReservations. It then navigates to /orders/{id}, whose OrderDetailPage
+    # fetches the order as it mounts (useEffect -> getOrder).
+    endpoints: ["orders: POST /api/orders", "inventory: POST /api/reservations", "orders: GET /api/orders/{order_id}"]
+    data: [WRITES orders, WRITES order_items, READS orders, READS order_items, READS products, WRITES products, WRITES reservations]
     channels: [kafka:order.placed]
   - name: check stock
     element: web/src/components/ProductCard.tsx:ProductCard:button:onClick#2

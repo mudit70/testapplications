@@ -1,0 +1,58 @@
+# Answers for 66-ts-react-navigation, written from the code (not from any analyzer's output).
+# Format and labels: veoagents docs/development/harness.md.
+app: 66-ts-react-navigation
+source: testapplications
+kind: fixture
+notes: >
+  React Navigation by screen name (veoagents #356). mobile/src/App.tsx registers Home and Order
+  on a native stack (Order as a render-function child) and Settings on a bottom-tab navigator's
+  static screens config, which the stack registers as Account. A navigation by name loads that
+  screen, one hop: its startup effect's request. navigate('Account', { screen: 'Settings' })
+  ends on Settings. 'Help' is registered by no navigator: a navigation_target Unknown. goBack()
+  loads nothing new. backend/src/server.ts is the Express API.
+
+nodes:
+  APIEndpoint:
+    - GET /api/orders
+    - POST /api/orders
+    - "GET /api/orders/{id}"
+    - GET /api/settings
+  UIElement:
+    - "mobile/src/HomeScreen.tsx:HomeScreen:TouchableOpacity:onPress#1"
+    - "mobile/src/HomeScreen.tsx:HomeScreen:TouchableOpacity:onPress#2"
+    - "mobile/src/HomeScreen.tsx:HomeScreen:TouchableOpacity:onPress#3"
+    - "mobile/src/HomeScreen.tsx:HomeScreen:TouchableOpacity:onPress#4"
+    - "mobile/src/OrderScreen.tsx:OrderScreen:TouchableOpacity:onPress#1"
+
+edges:
+  HANDLED_BY:
+    - "GET /api/orders -> backend/src/server.ts#app.get('/api/orders')"
+    - "POST /api/orders -> backend/src/server.ts#app.post('/api/orders')"
+    - "GET /api/orders/{id} -> backend/src/server.ts#app.get('/api/orders/:id')"
+    - "GET /api/settings -> backend/src/server.ts#app.get('/api/settings')"
+
+mustAppear:
+  - CALLS mobile/src/HomeScreen.tsx#HomeScreen.handleOpen -> mobile/src/OrderScreen.tsx#OrderScreen
+  - CALLS mobile/src/HomeScreen.tsx#HomeScreen.handleNew -> mobile/src/OrderScreen.tsx#OrderScreen
+
+flows:
+  - name: open order
+    element: mobile/src/HomeScreen.tsx:HomeScreen:TouchableOpacity:onPress#1
+    pattern: screen's navigation prop, navigate to a render-function child screen
+    endpoints: ["GET /api/orders/{id}"]
+  - name: new order
+    element: mobile/src/HomeScreen.tsx:HomeScreen:TouchableOpacity:onPress#2
+    pattern: push after a request
+    endpoints: [POST /api/orders, "GET /api/orders/{id}"]
+  - name: settings
+    element: mobile/src/HomeScreen.tsx:HomeScreen:TouchableOpacity:onPress#3
+    pattern: useNavigation, nested screen param, static navigator config
+    endpoints: [GET /api/settings]
+  - name: help
+    element: mobile/src/HomeScreen.tsx:HomeScreen:TouchableOpacity:onPress#4
+    pattern: a name no navigator registers
+    unknowns: [navigation_target]
+  - name: back
+    element: mobile/src/OrderScreen.tsx:OrderScreen:TouchableOpacity:onPress#1
+    pattern: goBack loads nothing new
+    endpoints: []
