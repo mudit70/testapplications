@@ -30,5 +30,5 @@ flows:
     external: [identity.example.com, portal.example.com]
     branches:
       - "HAS_CALL_SITE backend/src/main.rs#signin -> backend/src/main.rs#signin: POST https://identity.example.com/sessions | 0 identity::find_user(&body.email) is Some(user)"
-      - "CALLS backend/src/main.rs#signin -> backend/src/identity.rs#create_user | 1 identity::find_user(&body.email) is None"
+      - "CALLS backend/src/main.rs#signin -> backend/src/identity.rs#create_user | 1 not Some(user), and identity::find_user(&body.email) is None"
       - "CALLS backend/src/main.rs#signin -> backend/src/identity.rs#grant | 0 let Some(plan) = body.plan"
