@@ -1,0 +1,69 @@
+# Answers for 72-py-redis, written from the code (not from any analyzer's output).
+# Format and labels: veoagents docs/development/harness.md.
+app: 72-py-redis
+source: testapplications
+kind: fixture
+notes: >
+  React + Flask + redis-py (veoagents #353). A redis client made by redis.Redis.from_url is kept in
+  a module global and in DraftStore's self.client. A draft's key is built by keys.draft_key
+  (f"{DRAFTS}:{draft_id}", DRAFTS a constant), so its family is drafts:{draft_id}; the views
+  counter's by keys.views_key ("drafts:views:%s" % day) and in stats by "drafts:views:" + str(day),
+  one family drafts:views:{day}; the index is the constant drafts:index. Save sets the draft and
+  adds to the index; load gets the draft, touches it (expire) and counts the view (incr); discard
+  deletes both through a pipeline; stats reads the index's size and the views counter. peek reads
+  a key the request gives, which stays Unknown; no UI action calls it.
+
+nodes:
+  APIEndpoint:
+    - "PUT /api/drafts/{draft_id}"
+    - "GET /api/drafts/{draft_id}"
+    - "DELETE /api/drafts/{draft_id}"
+    - GET /api/stats
+    - "GET /api/cache/{key}"
+  UIElement:
+    - frontend/src/components/Drafts.tsx:Drafts:button:onClick#1
+    - frontend/src/components/Drafts.tsx:Drafts:button:onClick#2
+    - frontend/src/components/Drafts.tsx:Drafts:button:onClick#3
+    - frontend/src/components/Drafts.tsx:Drafts:button:onClick#4
+  DataContainer: ["drafts:{draft_id}", "drafts:index", "drafts:views:{day}"]
+
+edges:
+  HANDLED_BY:
+    - "PUT /api/drafts/{draft_id} -> backend/app.py#save_draft"
+    - "GET /api/drafts/{draft_id} -> backend/app.py#load_draft"
+    - "DELETE /api/drafts/{draft_id} -> backend/app.py#discard_draft"
+    - GET /api/stats -> backend/app.py#stats
+    - "GET /api/cache/{key} -> backend/app.py#peek"
+
+mustAppear:
+  - "WRITES backend/store.py#DraftStore.save -> drafts:{draft_id}"
+  - WRITES backend/store.py#DraftStore.save -> drafts:index
+  - "READS backend/store.py#DraftStore.load -> drafts:{draft_id}"
+  - "WRITES backend/store.py#DraftStore.load -> drafts:{draft_id}"
+  - "WRITES backend/store.py#DraftStore.discard -> drafts:{draft_id}"
+  - WRITES backend/store.py#DraftStore.discard -> drafts:index
+  - "WRITES backend/store.py#count_view -> drafts:views:{day}"
+  - READS backend/store.py#stats -> drafts:index
+  - "READS backend/store.py#stats -> drafts:views:{day}"
+
+flows:
+  - name: save
+    element: frontend/src/components/Drafts.tsx:Drafts:button:onClick#1
+    pattern: service method, redis-py set and sadd, key from a helper's f-string
+    endpoints: ["PUT /api/drafts/{draft_id}"]
+    data: ["WRITES drafts:{draft_id}", "WRITES drafts:index"]
+  - name: load
+    element: frontend/src/components/Drafts.tsx:Drafts:button:onClick#2
+    pattern: service method, redis-py get and expire, incr of a %-formatted key
+    endpoints: ["GET /api/drafts/{draft_id}"]
+    data: ["READS drafts:{draft_id}", "WRITES drafts:{draft_id}", "WRITES drafts:views:{day}"]
+  - name: discard
+    element: frontend/src/components/Drafts.tsx:Drafts:button:onClick#3
+    pattern: service method, redis-py pipeline
+    endpoints: ["DELETE /api/drafts/{draft_id}"]
+    data: ["WRITES drafts:{draft_id}", "WRITES drafts:index"]
+  - name: stats
+    element: frontend/src/components/Drafts.tsx:Drafts:button:onClick#4
+    pattern: module function, redis-py scard and get of a concatenated key
+    endpoints: [GET /api/stats]
+    data: [READS drafts:index, "READS drafts:views:{day}"]
