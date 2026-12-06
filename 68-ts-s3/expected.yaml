@@ -1,0 +1,67 @@
+# Answers for 68-ts-s3, written from the code (not from any analyzer's output).
+# Format and labels: veoagents docs/development/harness.md.
+app: 68-ts-s3
+source: testapplications
+kind: fixture
+notes: >
+  Amazon S3 through the AWS SDK v3 (veoagents #484). api/src/storage.ts keeps documents in the
+  acme-documents bucket on AWS (an S3Client with no endpoint) and thumbnails in a MinIO
+  (an S3Client with endpoint http://minio:9000, a store of its own). saveDocument uploads with
+  @aws-sdk/lib-storage's Upload; saveThumbnail and exportForTenant send PutObjectCommand;
+  documentLink presigns a GetObjectCommand (getSignedUrl); listDocuments and removeDocument send
+  ListObjectsV2Command and DeleteObjectCommand. exportForTenant's bucket is export-<tenant>, a
+  name only run time gives: a data_target Unknown. web/src/Documents.tsx calls the Express API.
+
+nodes:
+  APIEndpoint:
+    - "POST /api/documents/{key}"
+    - GET /api/documents
+    - "GET /api/documents/{key}/link"
+    - "DELETE /api/documents/{key}"
+    - "POST /api/tenants/{tenant}/export"
+  DataContainer: [acme-documents, thumbnails]
+
+edges:
+  HANDLED_BY:
+    - "POST /api/documents/{key} -> api/src/server.ts#app.post('/api/documents/:key')"
+    - "GET /api/documents -> api/src/server.ts#app.get('/api/documents')"
+    - "GET /api/documents/{key}/link -> api/src/server.ts#app.get('/api/documents/:key/link')"
+    - "DELETE /api/documents/{key} -> api/src/server.ts#app.delete('/api/documents/:key')"
+    - "POST /api/tenants/{tenant}/export -> api/src/server.ts#app.post('/api/tenants/:tenant/export')"
+  WRITES:
+    - api/src/storage.ts#saveDocument -> acme-documents
+    - api/src/storage.ts#saveThumbnail -> thumbnails
+    - api/src/storage.ts#removeDocument -> acme-documents
+    - api/src/storage.ts#removeDocument -> thumbnails
+  READS:
+    - api/src/storage.ts#documentLink -> acme-documents
+    - api/src/storage.ts#listDocuments -> acme-documents
+
+flows:
+  - name: upload
+    element: web/src/Documents.tsx:Documents:button:onClick#1
+    pattern: lib-storage Upload to AWS, PutObjectCommand to an S3-compatible endpoint
+    endpoints: ["POST /api/documents/{key}"]
+    data: [WRITES acme-documents, WRITES thumbnails]
+  - name: refresh
+    element: web/src/Documents.tsx:Documents:button:onClick#2
+    pattern: ListObjectsV2Command
+    endpoints: [GET /api/documents]
+    data: [READS acme-documents]
+  - name: export
+    element: web/src/Documents.tsx:Documents:button:onClick#3
+    pattern: a bucket only run time names
+    endpoints: ["POST /api/tenants/{tenant}/export"]
+    unknowns: [data_target]
+  - name: download
+    element: web/src/Documents.tsx:Documents:button:onClick#4
+    pattern: a presigned GetObjectCommand
+    endpoints: ["GET /api/documents/{key}/link"]
+    data: [READS acme-documents]
+    # window.open goes to the URL the response gives.
+    unknowns: [navigation_target]
+  - name: delete
+    element: web/src/Documents.tsx:Documents:button:onClick#5
+    pattern: DeleteObjectCommand on both stores
+    endpoints: ["DELETE /api/documents/{key}"]
+    data: [WRITES acme-documents, WRITES thumbnails]
