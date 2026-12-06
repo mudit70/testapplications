@@ -1,0 +1,49 @@
+# Answers for 86-py-module-load, written from the code (not from any analyzer's output).
+# Format and labels: veoagents docs/development/harness.md.
+app: 86-py-module-load
+source: testapplications
+kind: fixture
+notes: >
+  Requests made when a module loads (veoagents #480). backend/settings.py fetches its settings
+  from config.example.com at its top level: its load-time function (settings.py#<module>) makes
+  that request, and app.py's own load reaches it through `import settings` (a call at load,
+  via import). The status action reads settings.REMOTE but does not load the module (it loaded
+  when the app started), so its flow does not include the config request. backend/plugin.py
+  registers with plugins.example.com at its top level and is imported inside run_plugin: that
+  import loads it, so the run plugin flow reaches the registration.
+
+nodes:
+  APIEndpoint:
+    - GET /api/status
+    - POST /api/plugins/run
+  ClientCallSite:
+    - "web/src/components/Plugins.tsx#Plugins.onClick@L4:24: GET /api/status"
+    - "web/src/components/Plugins.tsx#Plugins.onClick@L5:24: POST /api/plugins/run"
+    - "backend/settings.py#<module>: GET https://config.example.com/settings"
+    - "backend/plugin.py#<module>: POST https://plugins.example.com/register"
+  ExternalSystem: [config.example.com, plugins.example.com]
+
+edges:
+  HANDLED_BY:
+    - GET /api/status -> backend/app.py#status
+    - POST /api/plugins/run -> backend/app.py#run_plugin
+  CALLS:
+    - "backend/app.py#<module> -> backend/settings.py#<module>"
+    - "backend/app.py#run_plugin -> backend/plugin.py#<module>"
+    - backend/app.py#run_plugin -> backend/plugin.py#run
+  REQUESTS:
+    - "web/src/components/Plugins.tsx#Plugins.onClick@L4:24: GET /api/status -> GET /api/status"
+    - "web/src/components/Plugins.tsx#Plugins.onClick@L5:24: POST /api/plugins/run -> POST /api/plugins/run"
+    - "backend/settings.py#<module>: GET https://config.example.com/settings -> config.example.com"
+    - "backend/plugin.py#<module>: POST https://plugins.example.com/register -> plugins.example.com"
+
+flows:
+  - name: status
+    element: web/src/components/Plugins.tsx:Plugins:button:onClick#1
+    pattern: a handler reading a module's value, the module loaded before
+    endpoints: [GET /api/status]
+  - name: run plugin
+    element: web/src/components/Plugins.tsx:Plugins:button:onClick#2
+    pattern: an import inside the handler loads a module whose top level makes a request
+    endpoints: [POST /api/plugins/run]
+    external: [plugins.example.com]
