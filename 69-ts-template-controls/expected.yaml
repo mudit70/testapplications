@@ -1,0 +1,47 @@
+# Answers for 69-ts-template-controls, written from the code (not from any analyzer's output).
+# Format and labels: veoagents docs/development/harness.md.
+app: 69-ts-template-controls
+source: testapplications
+kind: fixture
+notes: >
+  Delegated listeners on controls whose markup is in the server's templates (veoagents #469).
+  server/ renders server/views/editor.ejs and post.ejs (EJS) and serves the API; web/src/editor.ts
+  binds its handlers by delegation from the document ($(document).on('click', selector, fn)), so
+  the controls are in no code of the client. In the templates: #publish-btn is the "Publish post"
+  button (editor.ejs); .delete-post an icon link titled "Delete this post" (post.ejs); #save-draft
+  is in both templates with different text ("Save draft", "Keep as draft"), so its label stays the
+  selector. The labels are UIElement props, which the harness does not score; the flows are.
+
+nodes:
+  APIEndpoint:
+    - POST /api/posts
+    - "POST /api/posts/{id}/publish"
+    - "DELETE /api/posts/{id}"
+    - GET /
+    - "GET /posts/{id}"
+  UIElement:
+    - "web/src/editor.ts:Editor:dom:#publish-btn:click"
+    - "web/src/editor.ts:Editor:dom:#save-draft:click"
+    - "web/src/editor.ts:Editor:dom:.delete-post:click"
+
+edges:
+  HANDLED_BY:
+    - "POST /api/posts -> server/src/app.ts#app.post('/api/posts')"
+    - "POST /api/posts/{id}/publish -> server/src/app.ts#app.post('/api/posts/:id/publish')"
+    - "DELETE /api/posts/{id} -> server/src/app.ts#app.delete('/api/posts/:id')"
+    - "GET / -> server/src/app.ts#app.get('/')"
+    - "GET /posts/{id} -> server/src/app.ts#app.get('/posts/:id')"
+
+flows:
+  - name: publish
+    element: "web/src/editor.ts:Editor:dom:#publish-btn:click"
+    pattern: jQuery delegated from the document to a control in an EJS template
+    endpoints: [POST /api/posts, "POST /api/posts/{id}/publish"]
+  - name: save draft
+    element: "web/src/editor.ts:Editor:dom:#save-draft:click"
+    pattern: a selector two templates' elements match, with different text
+    endpoints: [POST /api/posts]
+  - name: delete
+    element: "web/src/editor.ts:Editor:dom:.delete-post:click"
+    pattern: an icon link labelled by its title
+    endpoints: ["DELETE /api/posts/{id}"]
