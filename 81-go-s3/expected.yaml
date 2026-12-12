@@ -1,0 +1,35 @@
+# Answers for 81-go-s3, written from the code (not from any analyzer's output).
+# Format and labels: veoagents docs/development/harness.md.
+app: 81-go-s3
+source: testapplications
+kind: fixture
+notes: >
+  React + net/http + aws-sdk-go-v2 (veoagents #484). backend/main.go keeps uploads in the S3 bucket
+  user-files on an S3-compatible endpoint the environment gives (S3_ENDPOINT, MinIO): upload writes
+  it through the transfer manager (manager.NewUploader(...).Upload with an s3.PutObjectInput),
+  download reads it (GetObject with an input held in a local).
+
+nodes:
+  APIEndpoint:
+    - POST /api/files
+    - "GET /api/files/{name}"
+  UIElement:
+    - web/src/components/Files.tsx:Files:button:onClick#1
+    - web/src/components/Files.tsx:Files:button:onClick#2
+
+edges:
+  HANDLED_BY:
+    - POST /api/files -> backend/main.go#server.upload
+    - "GET /api/files/{name} -> backend/main.go#server.download"
+
+flows:
+  - name: upload
+    element: web/src/components/Files.tsx:Files:button:onClick#1
+    pattern: inline arrow, net/http handler method, S3 transfer manager upload
+    endpoints: [POST /api/files]
+    data: [WRITES user-files]
+  - name: download
+    element: web/src/components/Files.tsx:Files:button:onClick#2
+    pattern: inline arrow, net/http handler method, S3 GetObject of an input in a local
+    endpoints: ["GET /api/files/{name}"]
+    data: [READS user-files]
