@@ -1,0 +1,34 @@
+# Answers for 87-py-rabbit-routes as one system, written from the code (not from any analyzer's
+# output). Format and labels: veoagents docs/development/harness.md.
+app: 87-py-rabbit-routes
+source: testapplications
+kind: fixture
+repositories: [setup, shop, worker]
+notes: >
+  RabbitMQ bindings across three Python repositories (veoagents #477). setup declares the topology:
+  the orders exchange (topic) with queue billing bound by order.placed and queue eu-orders by the
+  pattern order.*.eu, and the audit exchange (fanout) with queue audit-log bound by "". Each
+  binding is a ROUTES_MESSAGES edge from the binding's channel (the key's publish channel; for a
+  pattern, its own channel keyed <exchange>/<pattern>#binding; for the fanout, the pattern #) to
+  the queue's, and each declared exchange states its kind (rabbitmq:<exchange>#exchange). shop publishes order.placed and
+  order.shipped.eu to orders and shop to audit; worker consumes the three queues. The Linker joins
+  each queue's consumer to the publishes its bindings route to it, across the repositories:
+  on_billing consumes orders/order.placed, on_eu orders/order.shipped.eu (by the pattern), and
+  on_audit audit/shop (by the fanout). There is no UI.
+
+edges:
+  PUBLISHES:
+    - shop/events.py#order_placed -> rabbitmq:orders/order.placed
+    - shop/events.py#order_shipped_eu -> rabbitmq:orders/order.shipped.eu
+    - shop/events.py#audit -> rabbitmq:audit/shop
+  ROUTES_MESSAGES:
+    - rabbitmq:orders/order.placed -> rabbitmq:billing
+    - "rabbitmq:orders/order.*.eu#binding -> rabbitmq:eu-orders"
+    - "rabbitmq:audit/##binding -> rabbitmq:audit-log"
+  CONSUMES:
+    - rabbitmq:billing -> worker/worker.py#on_billing
+    - rabbitmq:eu-orders -> worker/worker.py#on_eu
+    - rabbitmq:audit-log -> worker/worker.py#on_audit
+    - rabbitmq:orders/order.placed -> worker/worker.py#on_billing
+    - rabbitmq:orders/order.shipped.eu -> worker/worker.py#on_eu
+    - rabbitmq:audit/shop -> worker/worker.py#on_audit
