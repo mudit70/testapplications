@@ -1,0 +1,51 @@
+# Answers for 70-ts-module-load, written from the code (not from any analyzer's output).
+# Format and labels: veoagents docs/development/harness.md.
+app: 70-ts-module-load
+source: testapplications
+kind: fixture
+notes: >
+  Code that runs when a module loads (veoagents #480, TypeScript part). web/src/analytics.ts
+  posts a visit at load; main.tsx imports it for that side effect, so main's load-time function
+  calls analytics' (an import edge) and reaches the request. Reports.tsx is a React.lazy route
+  whose module warms a cache at load: navigating to /reports loads the module and renders the
+  page (its effect fetches the reports). exporter.ts prepares the export service at load and is
+  loaded by await import() inside the Export button's handler, which then starts the export.
+  format.ts has no load-time steps: no module function. A UI flow includes a module's load only
+  where the action itself causes it (the lazy route, the handler's import()).
+
+nodes:
+  APIEndpoint:
+    - POST /api/visits
+    - GET /api/reports
+    - GET /api/reports/warm
+    - POST /api/export/prepare
+    - POST /api/export
+  UIElement:
+    - web/src/routes.tsx:Home:button:onClick#1
+    - web/src/routes.tsx:Home:button:onClick#2
+
+edges:
+  HANDLED_BY:
+    - "POST /api/visits -> api/src/server.ts#app.post('/api/visits')"
+    - "GET /api/reports -> api/src/server.ts#app.get('/api/reports')"
+    - "GET /api/reports/warm -> api/src/server.ts#app.get('/api/reports/warm')"
+    - "POST /api/export/prepare -> api/src/server.ts#app.post('/api/export/prepare')"
+    - "POST /api/export -> api/src/server.ts#app.post('/api/export')"
+
+mustAppear:
+  # The entry's load runs analytics' (a side-effect import), whose load posts the visit.
+  - "CALLS web/src/main.tsx#<module> -> web/src/analytics.ts#<module>"
+  - "ClientCallSite web/src/analytics.ts#<module>: POST /api/visits"
+
+mustNotAppear:
+  - "Function web/src/format.ts#<module>"
+
+flows:
+  - name: open reports
+    element: web/src/routes.tsx:Home:button:onClick#1
+    pattern: navigation to a React.lazy route loads its module and renders the page
+    endpoints: [GET /api/reports, GET /api/reports/warm]
+  - name: export
+    element: web/src/routes.tsx:Home:button:onClick#2
+    pattern: await import() in the handler loads the module, then its function runs
+    endpoints: [POST /api/export/prepare, POST /api/export]
