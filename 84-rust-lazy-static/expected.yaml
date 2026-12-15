@@ -1,0 +1,52 @@
+# Answers for 84-rust-lazy-static, written from the code (not from any analyzer's output).
+# Format and labels: veoagents docs/development/harness.md.
+app: 84-rust-lazy-static
+source: testapplications
+kind: fixture
+notes: >
+  Lazy statics in Rust (veoagents #480). Rust runs no code when a program starts, but a lazy
+  static's initialiser runs the first time the static is read: it is a function of its own,
+  <file>#static NAME, which each reader calls (via lazy). backend/src/main.rs's FLAGS
+  (once_cell's Lazy) fetches from flags.example.com, so the flags flow reaches that request;
+  backend/src/region.rs's REGION (lazy_static!) calls fetch_region, which asks
+  meta.example.com, so the region flow does. NAME's initialiser makes no step: it has no
+  function, and health's flow reaches nothing outside.
+
+nodes:
+  APIEndpoint:
+    - GET /api/flags
+    - GET /api/region
+    - GET /api/health
+  ExternalSystem: [flags.example.com, meta.example.com]
+
+edges:
+  HANDLED_BY:
+    - GET /api/flags -> backend/src/main.rs#flags
+    - GET /api/region -> backend/src/main.rs#current_region
+    - GET /api/health -> backend/src/main.rs#health
+
+mustAppear:
+  - "CALLS backend/src/main.rs#flags -> backend/src/main.rs#static FLAGS"
+  - "CALLS backend/src/main.rs#current_region -> backend/src/region.rs#static REGION"
+  - "CALLS backend/src/region.rs#static REGION -> backend/src/region.rs#fetch_region"
+  - "REQUESTS backend/src/main.rs#static FLAGS: GET https://flags.example.com/v1/flags -> flags.example.com"
+  - "REQUESTS backend/src/region.rs#fetch_region: GET https://meta.example.com/region -> meta.example.com"
+
+mustNotAppear:
+  - "CALLS backend/src/main.rs#health -> backend/src/main.rs#static NAME"
+
+flows:
+  - name: flags
+    element: web/src/components/Flags.tsx:Flags:button:onClick#1
+    pattern: a handler reading a once_cell Lazy whose initialiser makes a request
+    endpoints: [GET /api/flags]
+    external: [flags.example.com]
+  - name: region
+    element: web/src/components/Flags.tsx:Flags:button:onClick#2
+    pattern: a handler reading a lazy_static! whose initialiser calls a function making a request
+    endpoints: [GET /api/region]
+    external: [meta.example.com]
+  - name: health
+    element: web/src/components/Flags.tsx:Flags:button:onClick#3
+    pattern: a handler reading a Lazy whose initialiser makes no step
+    endpoints: [GET /api/health]

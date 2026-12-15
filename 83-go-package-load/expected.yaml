@@ -1,0 +1,38 @@
+# Answers for 83-go-package-load, written from the code (not from any analyzer's output).
+# Format and labels: veoagents docs/development/harness.md.
+app: 83-go-package-load
+source: testapplications
+kind: fixture
+notes: >
+  Requests made when a Go package loads (veoagents #480). backend/config's package-level var
+  Flags is fetched by fetchFlags() from flags.example.com when the package loads; backend/metrics'
+  init() registers with metrics.example.com. Each package's load-time code is its module function
+  (<pkg dir>#<package>): config's calls fetchFlags, metrics' calls init. The main package imports
+  both (metrics only for its side effect, import _), so its own load calls theirs via import,
+  then main. The status action reads config.Flags but does not load the package (it loaded when
+  the server started), so its flow has no request to flags.example.com.
+
+nodes:
+  APIEndpoint:
+    - GET /api/status
+  ExternalSystem: [flags.example.com, metrics.example.com]
+
+edges:
+  HANDLED_BY:
+    - GET /api/status -> backend/main.go#status
+  CALLS:
+    - "backend#<package> -> backend/main.go#main"
+    - "backend#<package> -> backend/config#<package>"
+    - "backend#<package> -> backend/metrics#<package>"
+    - "backend/config#<package> -> backend/config/config.go#fetchFlags"
+    - "backend/metrics#<package> -> backend/metrics/metrics.go#init"
+
+mustAppear:
+  - "REQUESTS backend/config/config.go#fetchFlags: GET https://flags.example.com/v1/flags -> flags.example.com"
+  - "REQUESTS backend/metrics/metrics.go#init: POST https://metrics.example.com/register -> metrics.example.com"
+
+flows:
+  - name: status
+    element: web/src/components/Status.tsx:Status:button:onClick#1
+    pattern: a handler reading a package's value, the package loaded before
+    endpoints: [GET /api/status]
