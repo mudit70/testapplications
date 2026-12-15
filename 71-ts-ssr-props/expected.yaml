@@ -1,0 +1,42 @@
+# Answers for 71-ts-ssr-props, written from the code (not from any analyzer's output).
+# Format and labels: veoagents docs/development/harness.md.
+app: 71-ts-ssr-props
+source: testapplications
+kind: fixture
+notes: >
+  Navigation targets from props a page gets on the server (veoagents #322), in the shape of
+  cal.com's routing forms. The catch-all page src/app/routing/[...pages]/page.tsx takes its
+  props from getData = withAppDirSsr(getServerSideProps), picks a component from a map of lazy
+  imports, and renders <Component {...props} />. getServerSideProps returns
+  { props: { appUrl: "/routing", ...result.props } }, so a mapped component's appUrl is
+  "/routing": FormEdit's router.push(`${appUrl}/forms`) goes to /routing/forms, and so does
+  FormActions', which RouteBuilder renders with {...props}. The Pages Router page
+  src/pages/legacy.tsx gets its home prop from its own getServerSideProps. /routing/forms is a
+  server component that fetches the forms from the app's own route handler as it renders.
+
+nodes:
+  APIEndpoint:
+    - GET /api/forms
+    - DELETE /api/forms/{id}
+  UIElement:
+    - "web/src/app/routing/[...pages]/FormEdit.tsx:FormEdit:button:onClick#1"
+    - web/src/components/FormActions.tsx:FormActions:button:onClick#1
+    - web/src/pages/legacy.tsx:Legacy:button:onClick#1
+
+mustAppear:
+  # The forms page's server component fetches the list as it renders.
+  - "ClientCallSite web/src/app/routing/forms/page.tsx#FormsPage: GET http://localhost:3000/api/forms"
+
+flows:
+  - name: all forms
+    element: "web/src/app/routing/[...pages]/FormEdit.tsx:FormEdit:button:onClick#1"
+    pattern: navigation to a prop that a component map's page gets from getServerSideProps
+    endpoints: [GET /api/forms]
+  - name: delete form
+    element: web/src/components/FormActions.tsx:FormActions:button:onClick#1
+    pattern: the same prop passed on with {...props}, after a request
+    endpoints: ["DELETE /api/forms/{id}", GET /api/forms]
+  - name: legacy page
+    element: web/src/pages/legacy.tsx:Legacy:button:onClick#1
+    pattern: a Pages Router page's prop from its own getServerSideProps
+    endpoints: [GET /api/forms]
