@@ -1,0 +1,34 @@
+# Answers for 82-rust-s3, written from the code (not from any analyzer's output).
+# Format and labels: veoagents docs/development/harness.md.
+app: 82-rust-s3
+source: testapplications
+kind: fixture
+notes: >
+  React + axum + aws-sdk-s3 (veoagents #484). backend/src/main.rs keeps uploads in the S3 bucket
+  user-files: upload writes it (put_object().bucket(BUCKET)…send()), download reads it
+  (get_object().bucket(BUCKET)…send()). The client is axum state.
+
+nodes:
+  APIEndpoint:
+    - POST /api/files
+    - "GET /api/files/{name}"
+  UIElement:
+    - web/src/components/Files.tsx:Files:button:onClick#1
+    - web/src/components/Files.tsx:Files:button:onClick#2
+
+edges:
+  HANDLED_BY:
+    - POST /api/files -> backend/src/main.rs#upload
+    - "GET /api/files/{name} -> backend/src/main.rs#download"
+
+flows:
+  - name: upload
+    element: web/src/components/Files.tsx:Files:button:onClick#1
+    pattern: inline arrow, axum handler, aws-sdk-s3 put_object builder
+    endpoints: [POST /api/files]
+    data: [WRITES user-files]
+  - name: download
+    element: web/src/components/Files.tsx:Files:button:onClick#2
+    pattern: inline arrow, axum handler, aws-sdk-s3 get_object builder
+    endpoints: ["GET /api/files/{name}"]
+    data: [READS user-files]
