@@ -22,6 +22,9 @@ nodes:
     - POST /api/trpc/polls.options.add
     - POST /api/trpc/polls.options.vote
     - GET /api/trpc/ping
+    # Server actions, named by their file and function (veoagents #530).
+    - ACTION src/app/polls/actions.ts:deletePoll
+    - ACTION src/app/polls/actions.ts:logAction
   DataContainer: [Poll, Option, AuditLog]
 
 edges:
@@ -36,6 +39,8 @@ edges:
     - POST /api/trpc/polls.options.add -> src/server/routers/polls.ts#optionsRouter.protectedProcedure.mutation@L13:15
     - POST /api/trpc/polls.options.vote -> src/server/routers/polls.ts#optionsRouter.publicProcedure.mutation@L16:15
     - GET /api/trpc/ping -> src/server/routers/health.ts#publicProcedure.query@L4:31
+    - ACTION src/app/polls/actions.ts:deletePoll -> src/app/polls/actions.ts#deletePoll
+    - ACTION src/app/polls/actions.ts:logAction -> src/app/polls/actions.ts#action.action@L17:11
     # protectedProcedure's middleware runs before each protected procedure's resolver.
     - POST /api/trpc/polls.create -> src/server/trpc.ts#publicProcedure.use@L9:55
     - POST /api/trpc/polls.close -> src/server/trpc.ts#publicProcedure.use@L9:55
@@ -70,8 +75,10 @@ flows:
   - name: delete poll
     element: src/components/PollCard.tsx:PollCard:button:onClick#3
     pattern: server action
+    endpoints: [ACTION src/app/polls/actions.ts:deletePoll]
     data: [WRITES Option, WRITES Poll]
   - name: share
     element: src/components/PollCard.tsx:PollCard:button:onClick#4
     pattern: next-safe-action useAction
+    endpoints: [ACTION src/app/polls/actions.ts:logAction]
     data: [WRITES AuditLog]
